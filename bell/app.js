@@ -5,12 +5,11 @@ let gameKind='classic';
 const $=id=>document.getElementById(id);
 const FRUIT={strawberry:'🍓',banana:'🍌',lime:'🍋',plum:'🍇'};
 const PREFIX='cochranek-belltogether-v1-';
-/* 公共 PeerJS 默认只带 Google STUN，国内常连不通；补上本地可达的 STUN 和免费 TURN */
-const ICE={iceServers:[
+/* WebRTC 配置：优先用共享 ice-config.js（集中管理、可填自有 TURN）；
+   没有共享文件时退回内联 STUN，保证单文件/测试沙箱也能独立运行。 */
+const ICE=(window.CGAMES_RTC_CONFIG)||{iceServers:[
   {urls:['stun:stun.qq.com:3478','stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},
-  {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
-  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],
-   username:'openrelayproject',credential:'openrelayproject'}
+  {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}
 ],iceCandidatePoolSize:2};
 const BELL_WINDOW=180;
 const ALLOWED=/^[A-Z2-9]{8,12}$/;

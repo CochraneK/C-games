@@ -41,7 +41,7 @@ function makeSandbox(theme) {
 let sb;
 const sbByTheme = {};
 let ok = true;
-for (const theme of ["su", "77", "beijing", "nanjing"]) {
+for (const theme of ["su", "77", "cc", "beijing", "nanjing"]) {
   sb = makeSandbox(theme); sbByTheme[theme] = sb;
   try { for (const b of blocks) vm.runInNewContext(b, sb, { filename: "play.html" }); }
   catch (e) { console.error("FAIL [" + theme + "] eval threw:", e && e.stack || e); ok = false; continue; }
@@ -56,6 +56,14 @@ for (const theme of ["su", "77", "beijing", "nanjing"]) {
   const bad = keys.filter(k => typeof cam[k] !== "number" || !isFinite(cam[k]));
   if (bad.length) { console.error("FAIL [" + theme + "] cam() 缺字段/非数值: " + bad.join(",")); ok = false; }
   else console.log("  [" + theme + "] cam() ✓ → camX=" + cam.camX.toFixed(1) + " CELL=" + cam.CELL + " VCOLS=" + cam.VCOLS.toFixed(1));
+  // 联机叠加层初始化自检：__snakeMpDebug 只读探针应存在，且初始状态为 welcome
+  const MP = sb.window.__snakeMpDebug;
+  if (!MP || typeof MP.get !== "function") { console.error("FAIL [" + theme + "] window.__snakeMpDebug 未定义（联机叠加层未初始化）"); ok = false; }
+  else {
+    const snap = MP.get();
+    if (!snap || snap.role !== "welcome" || !Array.isArray(snap.members)) { console.error("FAIL [" + theme + "] MP 初始快照异常: " + JSON.stringify(snap)); ok = false; }
+    else console.log("  [" + theme + "] 联机叠加层 ✓ __snakeMpDebug 就绪，初始 role=welcome");
+  }
   // playerHead() 必须返回 {x,y,dir}
   const h = S.playerHead();
   if (!h || typeof h.x !== "number" || typeof h.y !== "number" || !h.dir) { console.error("FAIL [" + theme + "] playerHead() 异常: " + JSON.stringify(h)); ok = false; }

@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#f4f1e9">
 <title>一起看 · C-games</title>
 <link rel="stylesheet" href="./style.css">
+<script src="../ice-config.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -54,9 +55,9 @@
           <span class="sync" id="syncText">未同步</span>
         </div>
         <div class="srcRow" id="srcRow">
-          <input id="srcUrl" type="text" placeholder="mp4 / webm 直链，例如 https://.../movie.mp4">
+          <input id="srcUrl" type="text" placeholder="mp4 / webm 直链，例如 https://.../movie.mp4" aria-label="视频直链地址">
           <button id="loadUrlBtn">加载链接</button>
-          <input id="srcFile" type="file" accept="video/*" style="flex:1;min-width:130px">
+          <input id="srcFile" type="file" accept="video/*" style="flex:1;min-width:130px" aria-label="选择本地视频文件">
         </div>
         <div class="srcName" id="srcName">还没有视频源。填一个直链，或选一个本地文件。</div>
       </div>
@@ -70,7 +71,7 @@
           <h3>讨论区</h3>
           <div id="chat"></div>
           <div class="composer">
-            <input id="chatInput" type="text" maxlength="200" placeholder="说点什么…">
+            <input id="chatInput" type="text" maxlength="200" placeholder="说点什么…" aria-label="聊天消息">
             <button id="sendBtn">发送</button>
           </div>
         </div>

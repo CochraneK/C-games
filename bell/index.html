@@ -7,6 +7,7 @@
 <meta name="description" content="在一张小桌子旁，隔着距离一起翻牌、抢铃、说说话。">
 <title>叮！一起玩 · 双人翻牌</title>
 <link rel="stylesheet" href="./style.css">
+<script defer src="../ice-config.js"></script>
 <script defer src="./game-core.js"></script>
 <script defer src="./pan-core.js"></script>
 <script defer src="./app.js"></script>
@@ -37,7 +38,7 @@
         <button id="practiceButton" class="outline" type="button">单人练习</button>
       </div>
       <div class="join-entry"><label for="roomInput">已有房间码？</label><div class="join-box"><input id="roomInput" placeholder="输入邀请码" spellcheck="false" maxlength="15" autocomplete="off"><button id="joinButton" class="text-button" type="button">加入 →</button></div></div>
-      <p class="privacy-note">联机通过 PeerJS 公共信令建立 WebRTC 连接。麦克风默认关闭，不录音。房间链接请仅分享给想邀请的人。</p>
+      <p class="privacy-note">普通双人房通过 PeerJS 公共信令建立 WebRTC 连接；输入固定房间码 SU77315 则走纯 HTTPS 中继（ntfy.sh，无语音，牌面经第三方）。麦克风默认关闭、不录音。房间链接请仅分享给想邀请的人。</p>
     </section>
 
     <section id="gameArea" class="game-area hidden" aria-label="游戏桌面">

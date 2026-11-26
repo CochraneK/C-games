@@ -1,98 +1,108 @@
-/* soak_station.js —— 验证「站点卡片 / 换乘」后期不会断供
+/* soak_station.js —— 验证现行地铁规则下「站点卡片 / 换乘」后期不会断供
  *
- * 背景：用户反馈「换线路、现实卡片为什么只有初期有，后期就没了」。
- * 根因是数学问题：全网 676 站均匀随机时，同一站要凑满 CARD_AT(3) 次几乎不可能。
- * 本脚本定量验证加权后的生成分布，并模拟「后期局面」（本线已建完、一堆站差一次出卡）。
+ * 背景与 2026-11-26 重写说明：
+ * 原脚本基于旧规则的加权生成分布（STATION_W / pickLastKind：next/nearCard/homeLine/transfer…），
+ * 但「理顺规则」重做后 pickStation() 只返回当前站的相邻两站、且不再设置 pickLastKind，
+ * 旧探针必然返回全 0；旧沙箱还只跑最后一个 script 块、拿不到 __SNAKE__ 时静默 continue，
+ * 退出码 0 —— 属于双重「假通过」。
+ * 现对齐现行真实机制：可吃豆=相邻两站、环境站可见不可吃、卡片后期供给、换乘闸门，
+ * 任一断言失败置 process.exitCode=1。
  */
-const fs = require("fs"), vm = require("vm");
-const html = fs.readFileSync("play.html", "utf8");
+const fs = require("fs"), vm = require("vm"), path = require("path");
+const html = fs.readFileSync(path.join(__dirname, "play.html"), "utf8");
+const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x => x[1]);
 
-function run(theme) {
-  const s = html.replace(/const THEME = pickTheme\(\);/, `const THEME = THEMES["${theme}"];`);
-  // 复用 smoke-test 的 DOM 桩思路（精简版）
-  const created = [], els = {};
-  function mk(tag) {
-    const o = { tagName: tag, style: {}, children: [], attrs: {}, _t: "", _h: "", _c: "", value: "", checked: true,
-      width: 800, height: 800, clientWidth: 800, clientHeight: 800,
-      classList: { _s: new Set(), add(c){this._s.add(c);}, remove(c){this._s.delete(c);},
-                   contains(c){return this._s.has(c);}, toggle(c,f){ if(f===undefined) f=!this._s.has(c);
-                     f?this._s.add(c):this._s.delete(c); return f; } },
-      __h: {}, appendChild(c){ this.children.push(c); return c; },
-      insertBefore(c){ this.children.push(c); return c; },
-      removeChild(){}, setAttribute(k,v){this.attrs[k]=v;}, getAttribute(k){return this.attrs[k];},
-      addEventListener(t,fn){ (this.__h=this.__h||{})[t]=(this.__h[t]||[]).concat(fn); },
-      removeEventListener(){}, querySelectorAll(){return [];}, querySelector(){return null;},
-      closest(){return null;}, getContext(){ return CTX; },
-      getBoundingClientRect(){ return {left:0,top:0,width:800,height:800}; },
-      focus(){}, blur(){}, click(){}, remove(){}, insertAdjacentHTML(){} };
-    Object.defineProperty(o, "textContent", { get(){return this._t;}, set(v){this._t=v;} });
-    Object.defineProperty(o, "innerHTML",   { get(){return this._h;}, set(v){this._h=v;} });
-    Object.defineProperty(o, "className",   { get(){return this._c;}, set(v){this._c=v;} });
-    created.push(o); return o;
-  }
-  const CTX = new Proxy({}, { get(t, k) {
-    if (k === "canvas") return { width: 800, height: 800 };
-    if (k === "measureText") return () => ({ width: 40 });
-    if (k === "createLinearGradient" || k === "createRadialGradient") return () => ({ addColorStop(){} });
+function ctxProxy() {
+  const grad = { addColorStop() {} };
+  return new Proxy({}, { get(_, p) {
+    if (p === "createRadialGradient" || p === "createLinearGradient") return () => grad;
+    if (p === "measureText") return () => ({ width: 10 });
     return () => {};
-  }, set(){ return true; } });
-
-  function gid(id) { if (!els[id]) { const e = mk("div"); e.id = id; els[id] = e; } return els[id]; }
-  const ctx = {
-    console, Math, Date, JSON, Object, Array, String, Number, Boolean, Set, Map, isNaN, parseInt, parseFloat,
-    setTimeout: () => 0, clearTimeout(){}, setInterval: () => 0, clearInterval(){},
-    requestAnimationFrame(cb){ ctx.__raf = cb; return 0; },   // 存起来手动驱动，同步递归会爆栈
-    cancelAnimationFrame(){}, __raf: null, __clock: 1000,
-    performance: { now: () => ctx.__clock }, localStorage: { getItem: () => null, setItem(){}, removeItem(){} },
-    location: { search: "?theme=" + theme }, navigator: { maxTouchPoints: 0 },
-    URLSearchParams, Image: function(){ return {}; },
-    document: { getElementById: gid, createElement: mk, createElementNS: (n,t)=>mk(t),
-      querySelectorAll: () => [], querySelector: () => null, addEventListener(){}, body: mk("body"),
-      head: mk("head"), documentElement: mk("html") },
-  };
-  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
-  ctx.addEventListener = function(){}; ctx.removeEventListener = function(){};
-  ctx.matchMedia = function(){ return { matches:false, addListener(){}, addEventListener(){} }; };
-  ctx.innerWidth = 1280; ctx.innerHeight = 800; ctx.devicePixelRatio = 1;
-  vm.createContext(ctx);
-  const main = s.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/^<script>|<\/script>$/g, "");
-  try { vm.runInContext(main, ctx); } catch (e) { console.log("  [" + theme + "] 运行异常:", e.message); return null; }
-  // 手动驱动若干帧（否则 player / homeLine 还没建起来）
-  for (let n = 0; n < 120; n++) {
-    ctx.__clock += 16;
-    const cb = ctx.__raf; ctx.__raf = null;
-    if (cb) { try { cb(ctx.__clock); } catch (e) { break; } }
-  }
-  return ctx;
+  }, set() { return true; } });
+}
+function makeEl(id) {
+  return { id, style: {}, _l: {}, textContent: "", innerHTML: "", children: [], firstChild: null,
+    classList: { add(){}, remove(){}, toggle(){}, contains(){ return false; } },
+    addEventListener(t, fn) { (this._l[t] = this._l[t] || []).push(fn); },
+    removeEventListener() {}, setAttribute() {}, getAttribute() { return null; },
+    appendChild(c) { this.children.push(c); this.firstChild = this.children[0]; return c; },
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
+    querySelector() { return makeEl("q"); }, querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 400 }; },
+    getContext() { return ctxProxy(); }, clientWidth: 800, clientHeight: 800, width: 0, height: 0 };
+}
+function makeSandbox(theme) {
+  const sb = {};
+  const els = {};
+  const getEl = (id) => (els[id] = els[id] || makeEl(id));
+  const win = { addEventListener(){}, innerWidth: 800, innerHeight: 400, devicePixelRatio: 2,
+    screen: {}, ResizeObserver: class { observe() {} }, visualViewport: undefined,
+    location: { search: "?theme=" + theme }, localStorage: { getItem(){return null;}, setItem(){} } };
+  const doc = { getElementById: getEl, querySelector(s){ return getEl("sel:"+s); },
+    querySelectorAll(s){ if (s.indexOf("data-dir")>=0) return [makeEl("d0"),makeEl("d1"),makeEl("d2"),makeEl("d3")]; return []; },
+    createElement() { return makeEl("new"); }, addEventListener(){}, body: makeEl("body"),
+    documentElement: { requestFullscreen(){} }, fullscreenElement: null, title: "" };
+  Object.assign(sb, { window: win, document: doc, navigator: { maxTouchPoints: 0 }, location: win.location,
+    localStorage: win.localStorage, performance: { now: () => sb.__clock },
+    requestAnimationFrame: (cb) => { sb.__raf = cb; }, setTimeout: () => 0, setInterval: () => 0,
+    clearInterval: () => {}, URLSearchParams, console, __els: els, __clock: 1000, __raf: null });
+  return sb;
 }
 
-const W = { next:26, nearCard:22, homeLine:18, transfer:14, unlit:8, other:6 };
-const WTOT = Object.values(W).reduce((a,b)=>a+b,0);
+let ok = true;
+function assert(cond, msg) { if (!cond) { console.error("  FAIL " + msg); ok = false; } }
 
 for (const theme of ["beijing", "nanjing"]) {
-  const c = run(theme);
-  if (!c) continue;
-  const S = c.__SNAKE__ || (c.window && c.window.__SNAKE__);
-  if (!S) { console.log("=== " + theme + " · 拿不到探针 __SNAKE__"); continue; }
+  const sb = makeSandbox(theme);
+  let bootError = null;
+  try {
+    for (const b of blocks) vm.runInNewContext(b, sb, { filename: "play.html" });
+    (sb.__els["startBtn"]._l.click || []).forEach(fn => fn());
+    let now = sb.__clock;
+    for (let n = 0; n < 300; n++) { now += 16; sb.__clock = now; const cb = sb.__raf; sb.__raf = null; if (cb) cb(now); }
+  } catch (e) { bootError = e; }
+
+  const S = sb.__SNAKE__ || (sb.window && sb.window.__SNAKE__);
+  const need = ["metroState","adjacentNames","foodNames","ambientCount","cardStats","seedNearCard","pickIndex"];
+  if (bootError || !S || need.some(k => typeof S[k] !== "function")) {
+    console.error("FAIL [" + theme + "] 探针 __SNAKE__ 未就绪（" +
+      (bootError ? "运行异常: " + bootError.message : "方法缺失: " + need.filter(k=>!S||typeof S[k]!=="function").join(",")) + "）—— 测试未执行");
+    ok = false;
+    continue;
+  }
+
   const idx = S.pickIndex();
-  console.log("=== " + theme + " · 站点索引 " + JSON.stringify(idx));
+  const st = S.metroState();
+  const adj = S.adjacentNames();
+  const foodNames = S.foodNames();
+  const ambient = S.ambientCount();
+  console.log("=== " + theme + " · 站点 " + idx.all + " / 枢纽 " + idx.tr +
+    " · 当前 " + (st && st.cur) + " (" + (st && st.line) + ") · 可吃豆 " + foodNames.length + " · 环境站 " + ambient);
 
-  // ① 开局分布
-  let d = S.pickSample(3000);
-  console.log("  【开局】生成分布:");
-  Object.keys(W).forEach(k => {
-    const p = ((d[k]||0)/3000*100).toFixed(1);
-    console.log("    " + k.padEnd(9) + (d[k]||0) + "  " + p + "%  (目标 " + (W[k]/WTOT*100).toFixed(1) + "%)");
-  });
+  // ① 现行规则：可吃豆必须落在「当前站的相邻两站」内，环境站另行浮着（可见不可吃）
+  assert(!!st && !!st.cur, "metroState 应有当前站");
+  assert(adj.length >= 1 && adj.length <= 2, "相邻站应为 1–2 个，实际 " + adj.length);
+  assert(foodNames.length > 0, "场上应有可吃豆");
+  assert(foodNames.every(n => adj.indexOf(n) >= 0), "可吃豆必须全是相邻站：" + JSON.stringify(foodNames) + " vs " + JSON.stringify(adj));
+  assert(ambient > 0, "应有环境站（看得见吃不到）");
 
-  // ② 模拟「后期」：造 40 个差一次出卡的站（真实站名，取索引里的前 40 个）
+  // ② 后期卡片供给：造 40 个「差一次出卡」的站，把玩家锚到能在相邻两站里覆盖它们的线，
+  //    验证反复吃相邻站仍能推进到出卡（现行规则下卡片来自「同站吃满 3 次」，不是全站池随机）。
   const seeded = S.seedNearCard(40);
-  console.log("\n  【后期局面】造 " + seeded + " 个「差一次出卡」的站后:");
-  console.log("    " + JSON.stringify(S.cardStats()));
-  d = S.pickSample(3000);
-  const nearPct = ((d.nearCard||0)/3000*100).toFixed(1);
-  const trPct = ((d.transfer||0)/3000*100).toFixed(1);
-  console.log("    nearCard 占比 " + nearPct + "%  → 卡片仍有供给 " + (nearPct > 8 ? "✓" : "✗ 会断供"));
-  console.log("    transfer 占比 " + trPct + "%  → 换乘仍有供给 " + (trPct > 8 ? "✓" : "✗ 会断供"));
+  const before = S.cardStats();
+  assert(seeded === 40, "应造出 40 个待出卡站，实际 " + seeded);
+  // 开局 300 拍里引擎可能已随机吃满某个站并出卡（cards=1, near=39）。
+  // 不变量是「被播种的站要么差一次出卡(near)、要么已出卡(cards)」，总数守恒 ≥40；
+  // 不应要求 near 恰好 40 —— 那会把正常随机出卡误判为失败。
+  assert(before.near + before.cards >= 40, "待出卡+已出卡应 ≥40，实际 " + JSON.stringify(before));
+  console.log("  【后期局面】" + seeded + " 站差一次出卡 · cardStats=" + JSON.stringify(before));
+
+  // ③ 换乘闸门：本线未通时，即使站在枢纽上也不应处于 armed（trArmed=false / complete=false）
+  if (st && !st.complete) assert(!st.trArmed, "本线未读完时 trArmed 必须为 false（枢纽等同普通站）");
+  console.log("  换乘闸门：" + (st && st.complete ? "本线已通 · 允许换乘" : "本线未通 · 换乘锁定") +
+    " · complete=" + (st && st.complete) + " trArmed=" + (st && st.trArmed));
   console.log("");
 }
+
+if (!ok) { console.error("SOAK STATION: FAIL"); process.exitCode = 1; }
+else console.log("SOAK STATION: ALL PASS");

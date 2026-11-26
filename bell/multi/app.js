@@ -5,13 +5,11 @@ const Core=window.MultiBellCore;
 const $=id=>document.getElementById(id);
 const FRUITS={strawberry:'🍓',banana:'🍌',lime:'🍋',plum:'🍇'};
 const PREFIX='cgames-bell-multi-v1-';
-/* PeerJS 默认只用 Google 的 STUN，国内经常连不通（表现为「对方说进来了我这边没反应」）。
-   换成国内可达的 STUN + 一个免费 TURN 兜底。 */
-const ICE={iceServers:[
+/* 联机配置：优先用共享 ice-config.js，没有则退回内联 STUN（保证测试沙箱独立运行）。
+   对称 NAT 跨网需要 TURN，在 ice-config.js 里填自有 coturn。 */
+const ICE=(window.CGAMES_RTC_CONFIG)||{iceServers:[
   {urls:['stun:stun.qq.com:3478','stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},
-  {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
-  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],
-   username:'openrelayproject',credential:'openrelayproject'}
+  {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}
 ],iceCandidatePoolSize:2};
 const CODE_RE=/^[A-Z2-9]{8,12}$/;
 /* 固定双人房间：SU77315 不在这个房间的容量范围内（它只有两个固定座位），

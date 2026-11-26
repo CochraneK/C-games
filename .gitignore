@@ -1,0 +1,19 @@
+# 本机工作日志 / 内部排障记录（含路径、账号等，不随静态站点公开）
+.workbuddy/
+
+# 原始 POI 抓包缓存；发布版只保留清洗后的 station_poi_*.json / station_cards_*.json
+poi_cache/
+
+# 凭据与依赖
+.env
+.env.*
+node_modules/
+
+# 编辑器 / 系统 / 备份残留
+*.bak
+*~
+*.swp
+.DS_Store
+
+# 测试临时产物（ui-test.js 运行后应自删，此处兜底）
+_ui_probe.html

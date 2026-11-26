@@ -4502,6 +4502,7 @@ snakeLines:function(){ return snakes.map(function(s){return {id:s.id,isPlayer:!!
 };
 })();
 </script>
+<script src="./ice-config.js"></script>
 <script>
 /* ===== 贪吃蛇联机：房主授权房间 + WebRTC 语音 + 影子蛇叠加 =====
    设计要点：
@@ -4517,6 +4518,12 @@ snakeLines:function(){ return snakes.map(function(s){return {id:s.id,isPlayer:!!
   if(!S||typeof document==='undefined'||!document.getElementById) return;
 
   var $=function(id){return document.getElementById(id);};
+  /* WebRTC 配置：优先共享 ice-config.js，没有则退回内联 STUN。
+     Snake 联机此前完全没传 config，只吃 PeerJS 默认 Google STUN，跨网语音/数据都受影响。 */
+  var ICE=(window.CGAMES_RTC_CONFIG)||{iceServers:[
+    {urls:['stun:stun.qq.com:3478','stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},
+    {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}
+  ],iceCandidatePoolSize:2};
   function cleanName(raw){return String(raw==null?'':raw).replace(/[\u0000-\u001f\u007f<>]/g,'').trim().replace(/\s+/g,' ').slice(0,16);}
   function pickHead(){ if(document.head&&document.head.appendChild) return document.head;
     if(document.documentElement&&document.documentElement.appendChild) return document.documentElement; return document.body; }
@@ -4669,7 +4676,7 @@ snakeLines:function(){ return snakes.map(function(s){return {id:s.id,isPlayer:!!
   function startPeer(){
     loadPeerJS().then(function(){
       var id=role==='host'?PREFIX+code+'-host':undefined;
-      try{ peer=id?new window.Peer(id,{debug:0}):new window.Peer({debug:0}); }
+      try{ peer=id?new window.Peer(id,{debug:0,config:ICE}):new window.Peer({debug:0,config:ICE}); }
       catch(e){ status('初始化失败'); toast(String(e)); connecting=false; return; }
       peer.on('open', function(){
         connecting=false;

@@ -1,13 +1,27 @@
-name: Bell games checks
+name: Games checks
 on:
   push:
     branches: [main]
     paths:
       - 'bell/**'
+      - 'turtle/**'
+      - 'watch/**'
+      - 'play.html'
+      - 'smoke-test.js'
+      - 'mp-smoke.js'
+      - 'ice-config.js'
+      - 'rtc-config.test.js'
       - '.github/workflows/bell-tests.yml'
   pull_request:
     paths:
       - 'bell/**'
+      - 'turtle/**'
+      - 'watch/**'
+      - 'play.html'
+      - 'smoke-test.js'
+      - 'mp-smoke.js'
+      - 'ice-config.js'
+      - 'rtc-config.test.js'
       - '.github/workflows/bell-tests.yml'
   workflow_dispatch:
 
@@ -15,7 +29,7 @@ permissions:
   contents: read
 
 jobs:
-  bell-tests:
+  games-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +43,10 @@ jobs:
           node --check bell/pan-core.js
           node --check bell/multi/core.js
           node --check bell/multi/app.js
+          node --check turtle/app.js
+          node --check turtle/core.js
+          node --check watch/app.js
+          node --check ice-config.js
       - name: Classic game rules
         run: node bell/tests/core.test.js
       - name: Pan Heart rules
@@ -39,3 +57,15 @@ jobs:
         run: node bell/multi/tests/core.test.js
       - name: Four-browser nickname and readiness simulation
         run: node bell/multi/tests/room.test.js
+      - name: Turtle core rules
+        run: node turtle/tests/core.test.js
+      - name: Turtle room flow / answer masking
+        run: node turtle/tests/flow.test.js
+      - name: Snake headless smoke (5 themes)
+        run: node smoke-test.js
+      - name: Snake MP overlay probe
+        run: node mp-smoke.js
+      - name: Watch headless black-box test
+        run: node watch/tests/watch.test.js
+      - name: RTC config integrity (ICE/TURN centralization)
+        run: node rtc-config.test.js

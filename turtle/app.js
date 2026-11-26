@@ -5,12 +5,11 @@
 const Core=window.TurtleCore;
 const $=id=>document.getElementById(id);
 const PREFIX='cgames-turtle-v1-';
-/* 公共 PeerJS 默认只带 Google STUN，国内常连不通；补上本地可达的 STUN 和免费 TURN */
-const ICE={iceServers:[
+/* 联机配置：优先用共享 ice-config.js，没有则退回内联 STUN（保证测试沙箱独立运行）。
+   对称 NAT 跨网需要 TURN，在 ice-config.js 里填自有 coturn。 */
+const ICE=(window.CGAMES_RTC_CONFIG)||{iceServers:[
   {urls:['stun:stun.qq.com:3478','stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},
-  {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
-  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],
-   username:'openrelayproject',credential:'openrelayproject'}
+  {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}
 ],iceCandidatePoolSize:2};
 const CODE_RE=/^[A-Z2-9]{8,12}$/;
 let role='welcome',phase='lobby',capacity=8,code='',myName='';

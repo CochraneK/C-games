@@ -28,14 +28,26 @@
 - **玩法切换**：德国心脏病 ⇄ 潘神心脏病，切换后重新准备；现有音频连接不主动断开。
 - **语音可选**：候场与游戏中都有开启/静音入口，双方自主授权麦克风，不强迫开麦、不录音。在线标记代表数据连接，**不等于声音一定传输成功**。
 - **断线 / 返回准备房间**：断线暂停并重置准备标记；当前轻量版重新进入房间后需要重新准备。房主可选择回准备房间重开。
-- **双人连接尚待两台真实设备验证**：PeerJS Cloud 在部分网络环境可能失败，必要时迁往腾讯云信令/TURN。
+- 这条 PeerJS / WebRTC 直连路线在一方 WiFi、一方手机流量且无可用 TURN 时可能连不上；跨网络联机请改用下面的固定房间 **SU77315 稳定通道**。
+
+## 固定双人房间 SU77315 · 稳定通道（2026-11-05）
+
+在 Bell 大厅（`bell/index.html`）或多人页（`bell/multi/`）的房间码输入框输入固定房间码 **SU77315**，都会转到稳定通道：`bell/app.js` 跳 `./duel/relay.html`，`bell/multi/app.js` 跳 `../duel/relay.html`（两者都在正则校验前单独拦下这个码）。这是目前跨网络联机默认推荐的双人入口。
+
+- **为什么需要它**：用户实测「对方说进来了、我这边没显示」，网络是一边 WiFi、一边手机流量，且没有可用 TURN——这是 WebRTC 打不通的典型场景，在 PeerJS 层修重连、心跳、握手都治不了本。稳定通道因此绕开 WebRTC，改走普通 HTTPS。
+- **同步方式**：翻牌、抢铃等消息通过 `ntfy.sh` 公共 HTTPS 中继（不是 WebRTC，不需要打洞）。座位固定：0 号 77 为裁决端、1 号 315 为客人；规则只在 77 端运算并广播快照，客人必须收到 77 的 `state` 回执且确认座位属于自己才算 `joined`。topic 用不可猜常量（不直接用房间码），消息带房间 / 座位 / 时间戳，用 SSE 去重并拦旧包，座位冲突按确定性规则仲裁。
+- **代价（重要）**：
+  - 依赖第三方公共服务 `ntfy.sh`，国内手机流量下的可达性尚未经真机实测；页面设 8 秒订阅超时，连不上会明确提示「中继不可达 · 换个网络试试」，不干等。
+  - 消息内容是扑克牌状态，不含隐私，但确实经过第三方中继。
+  - **不提供语音**（语音需要点对点直连）。
+- **同网想用语音**：可切回旧直连版 `bell/duel/index.html`（房间栏有「连不上？用稳定通道 ↗」；反向也能从稳定通道「切到直连版 ↗」）。直连版走 WebRTC，同一 WiFi 下可开麦。
 
 ## 使用方式
 
-- 打开链接 → **创建双人房间** → 复制邀请链接发给朋友。
+- 打开链接 → **创建双人房间** → 复制邀请链接发给朋友；跨网络联机则用固定房间码 **SU77315** 进稳定通道。
 - 双方进入房间后，轮流按 **翻一张牌**；任一时刻见到两张明牌上某种水果数量**恰好为 5**，立刻按铃。
 - **误按**扣 1 张牌；抢铃成功收走双方翻开的牌；一方没有任何牌和可争取的明牌时，本局结束。
-- 两人分别按 **开启语音**、授权麦克风，直接边玩边聊；可随时静音。
+- 直连版两人分别按 **开启语音**、授权麦克风，直接边玩边聊；可随时静音（稳定通道无语音）。
 - 一个人时可按 **单人练习**，与慢速电脑练习，无需信令服务。
 - 键盘：`Enter` 翻牌，`Space` 抢铃。
 
@@ -58,9 +70,9 @@
 
 ## 设计边界
 
-- Pages 只是静态托管；游戏数据用 **WebRTC DataChannel**，音频用 **WebRTC MediaStream**。
+- Pages 只是静态托管；直连版游戏数据用 **WebRTC DataChannel**，音频用 **WebRTC MediaStream**；稳定通道改用 **ntfy.sh 公共 HTTPS 中继**，不提供语音。
 - 默认通过 **PeerJS Cloud** 免费公共服务器交换连接信令；它不是私有语音云服务。PeerJS SDK 从公共 CDN 加载。数据在浏览器间发送，连接失败时不会由 Pages 自动提供服务端中继。
-- **需要 HTTPS / 网络可访问性**：某些中国网络、校园网、移动网络或对等 NAT 组合下，STUN 点对点不能成功，语音/对局可能无法使用。此版不配置付费 TURN。正式稳定部署推荐用现有腾讯云部署自有 PeerServer，并提供 TURN 或 TRTC 回退。
+- **需要 HTTPS / 网络可访问性**：某些中国网络、校园网、移动网络或对等 NAT 组合下，STUN 点对点不能成功，语音/对局可能无法使用。此版不配置付费 TURN。正式稳定部署推荐用现有腾讯云部署自有 PeerServer，并提供 TURN 或 TRTC 回退；跨网络打不通时可改用上文 SU77315 稳定通道。
 - 为降低隐私暴露，玩家不必登录，不采集姓名，也不录音、不储存聊天内容。麦克风只在点击开启并授权后采集；刷新/离开网页会停止。PeerJS 信令仍会接触连接元数据，请勿把随机房间链接公开。
 - 客户端只发送「翻牌/抢铃」操作，不接收隐藏牌的顺序；**房主端是牌局权威**。这适合朋友间休闲娱乐，不具备防作弊与高公平性的竞技级保证。
 - 抢铃以房主的事件处理为准，并设有 180ms 竞争窗口；窗口内两个玩家都按铃时随机决胜，不能彻底消除网络延迟。
@@ -68,31 +80,36 @@
 
 ## 自动质量门槛
 
-`.github/workflows/bell-tests.yml` 在 Bell 改动时自动执行 3 组测试。请注意测试模拟的是网络消息与 UI 状态，**不能替代双设备实时语音和公网穿透测试**。
+`.github/workflows/bell-tests.yml` 在 Bell 改动时自动执行 **5 组测试 + 5 项 `node --check` 语法检查**：Classic game rules、Pan Heart rules、Two-browser lobby、Multiplayer rules（2–8 座）、Four-browser nickname & readiness。请注意测试模拟的是网络消息与 UI 状态，**不能替代双设备实时语音和公网穿透测试**。
 
 ## 项目结构
 
-- `index.html` 页面
-- `style.css` Less is More 样式
-- `game-core.js` 德国心脏病纯函数规则引擎
-- `pan-core.js` 潘神心脏病的 54 张扑克纯函数引擎
-- `app.js` 用户交互、PeerJS 实时数据、WebRTC 音频、练习对手
-- `tests/core.test.js` 德国心脏病规则测试
-- `tests/pan-core.test.js` 潘神心脏病规则测试
-- `tests/lobby.test.js` 模拟两个浏览器双向准备、开局、翻牌与换模式
+- `index.html` / `style.css` — Bell 大厅页面与 Less is More 样式
+- `game-core.js` — 德国心脏病纯函数规则引擎
+- `pan-core.js` — 潘神心脏病的 54 张扑克纯函数引擎
+- `app.js` — 大厅交互、PeerJS 实时数据、WebRTC 音频、练习对手；识别固定房间码 SU77315 并跳转稳定通道
+- `tests/` — `core.test.js`（德国心脏病规则）、`pan-core.test.js`（潘神规则）、`lobby.test.js`（模拟两个浏览器准备、开局、翻牌与换模式）
+- `duel/` — 固定双人房间（房间码 SU77315）
+  - `index.html` + `app.js` — 旧直连版（WebRTC，房间栏有「连不上？用稳定通道 ↗」）
+  - `relay.html` + `relay.js` — 稳定通道（ntfy.sh 公共 HTTPS 中继，77 端裁决，无语音，8s 订阅超时）
+- `multi/` — 2–8 人多人房间
+  - `index.html` / `style.css` / `core.js` / `app.js` — 页面、样式、多人规则引擎与交互
+  - `tests/core.test.js`（多人规则）、`tests/room.test.js`（四浏览器昵称与准备模拟）
 
 ## 本地预览
 
 ```bash
 python3 -m http.server 8080
-# http://localhost:8080/bell/ （如运行目录为 snake-games 根目录）
+# http://localhost:8080/bell/ （如运行目录为 C-games 仓库根目录）
 node bell/tests/core.test.js
 node bell/tests/pan-core.test.js
 node bell/tests/lobby.test.js
+node bell/multi/tests/core.test.js
+node bell/multi/tests/room.test.js
 ```
 
 本地 `localhost` 上可以测试语音权限；两台设备请使用 GitHub Pages HTTPS 地址，不能直接用普通 HTTP 局域网地址请求麦克风。
 
-## 与现有 snake-games 仓库关系
+## 与 C-games 合集的关系
 
-`bell/` 是一个完全独立子目录。不更改现有贪吃蛇引擎和 `play.html`。当前默认只在页面直达，不自动改首页导航。
+仓库已于 2026-10-11 更名为 **CochraneK/C-games**。`bell/` 是合集里的一个独立子目录，不改动贪吃蛇引擎和 `play.html`。Bell 已在首页 `index.html` 中有卡片入口，大厅 `bell/index.html` 也提供「进入多人房间 ↗」入口。

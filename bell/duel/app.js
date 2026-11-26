@@ -28,15 +28,13 @@ let mic=null, micOn=false, openingMic=false, outgoing=null, incoming=null, audio
 let gateOk=true;
 
 /* ---------- 联机可靠性 ---------- */
-/* PeerJS 默认只配 Google 的 STUN。国内 Google 的 STUN 基本不通，双方就只剩
-   局域网候选，跨网络时数据通道根本建不起来 —— 表现正是「对面说进来了，我这边没反应」。
-   这里换成本地可达的 STUN + 一个免费 TURN 兜底（对称 NAT 只有 TURN 能穿）。 */
-const ICE={
+/* PeerJS 默认只配 Google 的 STUN，国内基本不通。改用共享 ice-config.js 中集中维护的配置
+   （国内可达 STUN + 可选自有 TURN）；没有共享文件时退回内联 STUN，保证测试沙箱可独立运行。
+   对称 NAT 只有 TURN 能穿 —— 需要跨网语音时，在 ice-config.js 里填自有 coturn。 */
+const ICE=(window.CGAMES_RTC_CONFIG)||{
   iceServers:[
     {urls:['stun:stun.qq.com:3478','stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},
-    {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
-    {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],
-     username:'openrelayproject',credential:'openrelayproject'}
+    {urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}
   ],
   iceCandidatePoolSize:2
 };
